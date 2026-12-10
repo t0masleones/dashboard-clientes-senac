@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard de Clientes · Senac DF</title>
+  <meta name="description" content="Dashboard interativo de clientes conectado ao Google Sheets — MBA em IA para Negócios, Senac DF.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23004587'/%3E%3Crect x='6' y='18' width='4' height='8' rx='1' fill='%23F7941D'/%3E%3Crect x='14' y='12' width='4' height='14' rx='1' fill='white'/%3E%3Crect x='22' y='6' width='4' height='20' rx='1' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">Senac</span>
+        <div class="brand-text">
+          <span class="brand-kicker">Senac DF · MBA em IA para Negócios</span>
+          <h1>Dashboard de Clientes</h1>
+        </div>
+      </div>
+      <div class="sync">
+        <div class="sync-info" aria-live="polite">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncLabel">Conectando à planilha…</span>
+        </div>
+        <label class="switch" title="Sincronizar automaticamente a cada 5 minutos">
+          <input type="checkbox" id="autoRefresh">
+          <span>Auto (5 min)</span>
+        </label>
+        <button class="btn btn-accent" id="refreshBtn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          Atualizar dados
+        </button>
+        <button class="btn btn-ghost icon-only" id="themeBtn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="accent-bar" aria-hidden="true"></div>
+  </header>
+
+  <main class="container">
+    <section class="filters card" aria-label="Filtros globais">
+      <div class="field">
+        <label for="dateFrom">Cadastro de</label>
+        <input type="date" id="dateFrom">
+      </div>
+      <div class="field">
+        <label for="dateTo">até</label>
+        <input type="date" id="dateTo">
+      </div>
+      <div class="field">
+        <label for="categoryFilter">Categoria</label>
+        <select id="categoryFilter"><option value="">Todas</option></select>
+      </div>
+      <div class="field">
+        <label for="statusFilter">Status</label>
+        <select id="statusFilter">
+          <option value="">Todos</option>
+          <option>Ativo</option>
+          <option>Inativo</option>
+          <option>Pendente</option>
+        </select>
+      </div>
+      <div class="field presets">
+        <span class="field-label">Período rápido</span>
+        <div class="chips">
+          <button type="button" class="chip" data-preset="30">30 dias</button>
+          <button type="button" class="chip" data-preset="90">90 dias</button>
+          <button type="button" class="chip" data-preset="year">Este ano</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost" id="clearFilters" type="button">Limpar filtros</button>
+    </section>
+
+    <div id="errorBox" class="alert" role="alert" hidden></div>
+
+    <section class="kpis" aria-label="Indicadores">
+      <article class="kpi card" data-kpi="total">
+        <span class="kpi-label">Total de clientes</span>
+        <strong class="kpi-value" id="kpiTotal"><span class="skeleton sk-num"></span></strong>
+        <span class="kpi-sub" id="kpiTotalSub"><span class="skeleton sk-line"></span></span>
+      </article>
+      <article class="kpi card" data-kpi="ativo">
+        <span class="kpi-label"><i class="dot dot-ativo"></i>Ativos</span>
+        <strong class="kpi-value" id="kpiAtivo"><span class="skeleton sk-num"></span></strong>
+        <span class="kpi-sub" id="kpiAtivoSub"><span class="skeleton sk-line"></span></span>
+      </article>
+      <article class="kpi card" data-kpi="inativo">
+        <span class="kpi-label"><i class="dot dot-inativo"></i>Inativos</span>
+        <strong class="kpi-value" id="kpiInativo"><span class="skeleton sk-num"></span></strong>
+        <span class="kpi-sub" id="kpiInativoSub"><span class="skeleton sk-line"></span></span>
+      </article>
+      <article class="kpi card" data-kpi="pendente">
+        <span class="kpi-label"><i class="dot dot-pendente"></i>Pendentes</span>
+        <strong class="kpi-value" id="kpiPendente"><span class="skeleton sk-num"></span></strong>
+        <span class="kpi-sub" id="kpiPendenteSub"><span class="skeleton sk-line"></span></span>
+      </article>
+    </section>
+
+    <section class="charts">
+      <article class="card chart-card">
+        <header><h2>Distribuição por status</h2></header>
+        <div class="chart-wrap" data-chart="status"><div class="skeleton sk-chart"></div><canvas id="chartStatus" aria-label="Gráfico de rosca: clientes por status" role="img"></canvas></div>
+      </article>
+      <article class="card chart-card">
+        <header><h2>Clientes por categoria</h2></header>
+        <div class="chart-wrap" data-chart="category"><div class="skeleton sk-chart"></div><canvas id="chartCategory" aria-label="Gráfico de barras: clientes por categoria" role="img"></canvas></div>
+      </article>
+      <article class="card chart-card wide">
+        <header><h2>Novos cadastros por mês</h2><span class="hint">Barras: cadastros no mês · Linha: total acumulado no período</span></header>
+        <div class="chart-wrap" data-chart="timeline"><div class="skeleton sk-chart"></div><canvas id="chartTimeline" aria-label="Gráfico de cadastros por mês" role="img"></canvas></div>
+      </article>
+    </section>
+
+    <section class="insights-row">
+      <article class="card insights">
+        <header>
+          <h2><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 21h6v-1H9v1zm3-20a7 7 0 0 0-4 12.74V17h8v-3.26A7 7 0 0 0 12 1z"/></svg>Insights automáticos</h2>
+          <span class="hint">Gerados a partir dos dados filtrados</span>
+        </header>
+        <ul id="insightsList"><li><span class="skeleton sk-line long"></span></li><li><span class="skeleton sk-line long"></span></li><li><span class="skeleton sk-line"></span></li></ul>
+      </article>
+      <article class="card quality">
+        <header>
+          <h2><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>Qualidade dos dados</h2>
+          <span class="hint">Base completa da planilha</span>
+        </header>
+        <ul id="qualityList"><li><span class="skeleton sk-line long"></span></li><li><span class="skeleton sk-line"></span></li></ul>
+      </article>
+    </section>
+
+    <section class="card table-card" aria-label="Tabela de clientes">
+      <header class="table-head">
+        <h2>Clientes <span class="count" id="tableCount"></span></h2>
+        <div class="table-tools">
+          <div class="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+            <input type="search" id="searchInput" placeholder="Buscar nome, e-mail, categoria…" aria-label="Buscar na tabela">
+          </div>
+          <select id="pageSize" aria-label="Linhas por página">
+            <option value="10">10 / pág.</option>
+            <option value="25">25 / pág.</option>
+            <option value="50">50 / pág.</option>
+          </select>
+          <button class="btn btn-ghost" id="exportBtn" type="button" title="Exportar a visão filtrada em CSV">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+            Exportar CSV
+          </button>
+        </div>
+      </header>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" data-sort="nome">Nome<i></i></button></th>
+              <th scope="col"><button type="button" data-sort="email">E-mail<i></i></button></th>
+              <th scope="col"><button type="button" data-sort="status">Status<i></i></button></th>
+              <th scope="col"><button type="button" data-sort="categoria">Categoria<i></i></button></th>
+              <th scope="col"><button type="button" data-sort="data">Cadastro<i></i></button></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <footer class="pager">
+        <span id="pageInfo"></span>
+        <div class="pager-btns">
+          <button class="btn btn-ghost" id="prevPage" type="button" aria-label="Página anterior">‹ Anterior</button>
+          <button class="btn btn-ghost" id="nextPage" type="button" aria-label="Próxima página">Próxima ›</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Atividade da disciplina <strong>Fundamentos de IA e Agentes Autônomos</strong> · Prof.ª Jenifer Teles · MBA em IA para Negócios — Senac DF</p>
+      <p>Fonte de dados: <a id="sheetLink" href="#" target="_blank" rel="noopener">Google Sheets · aba Clientes</a> · <a href="https://github.com/t0masleones/dashboard-clientes-senac" target="_blank" rel="noopener">Código-fonte no GitHub</a></p>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
